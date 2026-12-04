@@ -189,7 +189,7 @@ async function getCoverFile() {
 function formatUploadError(error: any) {
 	if (error?.status === 429) return `今日上传次数已达上限（${error.data?.used ?? "?"}/${error.data?.limit ?? "?"}），请明天再试或联系管理员重置`;
 	if (error?.status === 413 && error.data?.limit !== undefined) return `上传文件超过大小限制（${error.data.limit} MB）`;
-	if (error?.status === 413) return `超出地图配额：${error.data?.used ?? "?"}/${error.data?.quota ?? "?"}`;
+	if (error?.status === 413) return error.data?.quota !== undefined ? `超出地图配额：${error.data?.used ?? "?"}/${error.data.quota}` : error.message || "上传请求超过服务器大小限制";
 	if (error?.status === 409) return "该地图正在审核中，无法再次上传，请等待审核结果";
 	if (error?.status === 403) return "该地图不属于当前 key 绑定的用户，无法更新（存量地图未绑定创作者）";
 	if (error?.status === 422) return "地图文件校验失败，请确认是 .mmmap 文件";

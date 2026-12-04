@@ -13,15 +13,33 @@ export const DEFAULT_MAP_UPLOAD_SIZE_LIMIT_MB = 50;
 
 export const DEFAULT_MAP_UPLOAD_DAILY_LIMIT = 3;
 
-async function parseResponse<T>(response: Response): Promise<T> {
-	const json = await response.json() as ApiResponse<T>;
-	if (!response.ok || json.status !== 200) {
-		const error = new Error(json.msg || "请求失败");
-		(error as any).status = response.status;
-		(error as any).data = json.data;
-		throw error;
+function parseApiResponse<T>(text: string, status: number): T {
+	let json: ApiResponse<T>;
+	try {
+		const parsed: unknown = JSON.parse(text);
+		if (!parsed || typeof parsed !== "object" || !("status" in parsed) || typeof parsed.status !== "number") {
+			throw new Error("无效的接口响应");
+		}
+		json = parsed as ApiResponse<T>;
+	} catch {
+		const message = status === 408 || status === 504
+			? "请求超时，请先刷新审核状态确认是否提交成功，再决定是否重试"
+			: status === 413
+				? "上传请求超过服务器大小限制"
+				: `服务器返回了非预期响应（HTTP ${status}），请稍后重试`;
+		throw Object.assign(new Error(message), { status });
+	}
+	if (status < 200 || status >= 300 || json.status !== 200) {
+		const message = status === 408 || status === 504
+			? "请求超时，请先刷新审核状态确认是否提交成功，再决定是否重试"
+			: json.msg || "请求失败";
+		throw Object.assign(new Error(message), { status, data: json.data });
 	}
 	return json.data;
+}
+
+async function parseResponse<T>(response: Response): Promise<T> {
+	return parseApiResponse<T>(await response.text(), response.status);
 }
 
 export async function getMapKeyInfo(apiKey: string) {
@@ -52,15 +70,7 @@ export function uploadUserMap(
 		};
 		xhr.onload = () => {
 			try {
-				const json = JSON.parse(xhr.responseText) as ApiResponse<{ serverMapId: string }>;
-				if (xhr.status >= 200 && xhr.status < 300 && json.status === 200) {
-					resolve(json.data);
-					return;
-				}
-				const error = new Error(json.msg || "上传失败");
-				(error as any).status = xhr.status;
-				(error as any).data = json.data;
-				reject(error);
+				resolve(parseApiResponse<{ serverMapId: string }>(xhr.responseText, xhr.status));
 			} catch (e) {
 				reject(e);
 			}
