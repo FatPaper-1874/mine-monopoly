@@ -200,6 +200,8 @@ gameMapRouter.post(
 		});
 	},
 	async (req, res) => {
+		// 文件接收完成后还要转存 COS，允许最多 10 分钟，避免 Node 在 120 秒时直接销毁连接。
+		req.setTimeout(600_000);
 		const files = getFiles(req);
 		const { name, version, hash, description, changelog } = req.body;
 		const serverMapId = req.body["server-map-id"] || req.body.serverMapId;
@@ -517,6 +519,8 @@ gameMapRouter.post(
 		{ name: "cover-image", maxCount: 1 },
 	]),
 	async (req, res) => {
+		// 文件接收完成后还要转存 COS，允许最多 10 分钟，避免 Node 在 120 秒时直接销毁连接。
+		req.setTimeout(600_000);
 		const files = getFiles(req);
 		const { name, author, version, hash, description } = req.body;
 
@@ -565,6 +569,8 @@ gameMapRouter.post(
 		{ name: "cover-image", maxCount: 1 },
 	]),
 	async (req, res) => {
+		// 文件接收完成后还要转存 COS，允许最多 10 分钟，避免 Node 在 120 秒时直接销毁连接。
+		req.setTimeout(600_000);
 		const files = getFiles(req);
 		const { id, author, name, version, hash, description } = req.body;
 

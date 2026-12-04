@@ -20,7 +20,7 @@ export class CosStorageProvider implements StorageProvider {
 		this.client = new COS({
 			SecretId: env("TC_ID", ""),
 			SecretKey: env("TC_KEY", ""),
-			Timeout: Number(env("COS_TIMEOUT", "60000")),
+			Timeout: Number(env("COS_TIMEOUT", "300000")),
 		});
 	}
 
@@ -43,7 +43,7 @@ export class CosStorageProvider implements StorageProvider {
 	}
 
 	async uploadMany(inputs: UploadInput[]): Promise<UploadResult[]> {
-		const data = await promisify<{ files: { data: { Location: string } }[] }>((cb) =>
+		const data = await promisify<{ files: { data?: { Location?: string }; error?: { code?: string; message?: string } }[] }>((cb) =>
 			this.client.uploadFiles(
 				{
 					files: inputs.map((i) => ({
@@ -57,8 +57,13 @@ export class CosStorageProvider implements StorageProvider {
 				cb,
 			),
 		);
+		const failed = data.files.find((f) => f.error || !f.data?.Location);
+		if (failed) {
+			const detail = failed.error?.message || failed.error?.code || "未知 COS 文件上传错误";
+			throw new Error(`COS 文件上传失败: ${detail}`);
+		}
 		return data.files.map((f) => {
-			const location = f.data.Location;
+			const location = f.data!.Location!;
 			return location.startsWith("http") ? location : `https://${location}`;
 		});
 	}
